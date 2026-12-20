@@ -21,12 +21,31 @@ jobs:
 
       - name: Install toolchain from rust-toolchain.toml
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.96"
+          components: rustfmt, clippy
 
       - name: Cache cargo registry & target
         uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
         run: cargo fmt --all -- --check
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install web dependencies
+        working-directory: web
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build web assets for rust-embed
+        working-directory: web
+        run: corepack pnpm build
 
       - name: Clippy (warnings are errors)
         run: cargo clippy --workspace --all-targets -- -D warnings
@@ -76,23 +95,29 @@ jobs:
       - name: Install API generator dependencies
         run: npm ci --prefix tools/gen-api --ignore-scripts
 
-      - name: API schema parity
-        run: corepack pnpm -C web api:check
-
       - name: i18n contract
-        run: corepack pnpm -C web check:i18n
+        working-directory: web
+        run: corepack pnpm check:i18n
 
       - name: Type check
-        run: corepack pnpm -C web check
+        working-directory: web
+        run: corepack pnpm check
 
       - name: Unit tests
-        run: corepack pnpm -C web test
+        working-directory: web
+        run: corepack pnpm test
 
       - name: Build
-        run: corepack pnpm -C web build
+        working-directory: web
+        run: corepack pnpm build
+
+      - name: API schema parity
+        working-directory: web
+        run: corepack pnpm api:check
 
       - name: Bundle budget
-        run: corepack pnpm -C web check:bundle
+        working-directory: web
+        run: corepack pnpm check:bundle
 
       - name: Build with embedded web assets
         run: cargo build --workspace
